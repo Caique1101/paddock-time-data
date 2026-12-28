@@ -1,0 +1,41 @@
+name: Atualizar dados
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 * * * 0,1"   # domingo e segunda: de hora em hora
+    - cron: "23 7 * * 2-6"   # outros dias: uma vez
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Baixar a F1DB
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/f1db/f1db.git "$RUNNER_TEMP/f1db"
+          cd "$RUNNER_TEMP/f1db"
+          Y=$(date -u +%Y)
+          git sparse-checkout set --no-cone "/src/data/seasons/$((Y-1))/" "/src/data/seasons/$Y/" "/src/data/seasons/$((Y+1))/" \
+            /src/data/drivers/ /src/data/constructors/ /src/data/circuits/ /src/data/countries/
+      - name: Montar o f1.json
+        run: |
+          pip install --quiet pyyaml
+          python scripts/build.py "$RUNNER_TEMP/f1db" f1.json
+      - name: Publicar se mudou
+        run: |
+          # O GitHub desliga agendamentos apos 60 dias sem atividade: este arquivo muda uma vez por mes.
+          date -u +%Y-%m > .ultimo-mes
+          git add f1.json .ultimo-mes
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Atualiza dados"
+          git push
