@@ -11,6 +11,10 @@ import yaml
 
 SHORT = {"united-kingdom": "UK", "united-states-of-america": "USA", "united-arab-emirates": "UAE"}
 CITY = {"Miami Gardens": "Miami"}
+# Cores proprias do app, so para diferenciar as equipes na tela.
+COLOR = {"mercedes": 0x00D7B6, "red-bull": 0x4781D7, "ferrari": 0xED1131, "mclaren": 0xFF8000, "racing-bulls": 0x8FA8FF,
+         "alpine": 0xFF87BC, "haas": 0xB6BABD, "audi": 0xE0533D, "williams": 0x64C4FF, "aston-martin": 0x2FA877,
+         "cadillac": 0xD4B45A}
 SESSIONS = [("FP1", "freePractice1"), ("FP2", "freePractice2"), ("FP3", "freePractice3"),
             ("SQ", "sprintQualifying"), ("SR", "sprintRace"), ("Q", "qualifying"), ("R", "")]
 
@@ -43,6 +47,13 @@ def main(root, now):
         d = load(data, "drivers", did + ".yml")
         return d.get("abbreviation") or d["lastName"][:3].upper()
 
+    def last(did):
+        return load(data, "drivers", did + ".yml")["lastName"]
+
+    def color(cid):
+        return COLOR.get(cid, 0x9AA3AD)
+
+    # Linhas: [posicao, sigla ou equipe, texto, equipe, cor, sobrenome]. Campos novos entram sempre no fim.
     # Calendario: depois de 15 de dezembro ja vale o ano seguinte (mesma regra do app).
     year = now.year + 1 if (now.month == 12 and now.day > 15) else now.year
     cal = []
@@ -67,7 +78,7 @@ def main(root, now):
                 for i, x in enumerate(rows):
                     text = x.get("time") if i == 0 else x.get("gap")
                     out.append([x["position"], code(x["driverId"]), text or x.get("reasonRetired") or x["position"],
-                                team(x["constructorId"])])
+                                team(x["constructorId"]), color(x["constructorId"]), last(x["driverId"])])
                 res = {**place(r), "rows": out}
                 break
         if res:
@@ -96,8 +107,9 @@ def main(root, now):
         "cal": {"year": year, "races": cal},
         "res": res,
         "drv": {"name": dy, "rows": [[x["position"], code(x["driverId"]), x["points"],
-                                      team(teams[x["driverId"]]) if x["driverId"] in teams else ""] for x in drows]},
-        "tms": {"name": ty, "rows": [[x["position"], team(x["constructorId"]), x["points"], ""] for x in trows]},
+                                      team(teams[x["driverId"]]) if x["driverId"] in teams else "",
+                                      color(teams.get(x["driverId"])), last(x["driverId"])] for x in drows]},
+        "tms": {"name": ty, "rows": [[x["position"], team(x["constructorId"]), x["points"], "", color(x["constructorId"])] for x in trows]},
     }
 
 
